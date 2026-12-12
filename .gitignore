@@ -1,0 +1,51 @@
+# --- Secrets / credentials (never commit) ---
+.env
+*.env
+.env.*
+!.env.example
+credentials.json
+token.json
+secrets.json
+*.pem
+*.key
+
+# --- Runtime output & generated artifacts ---
+reports/
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.log
+*.log.*
+
+# --- Python caches & build output ---
+__pycache__/
+*.py[cod]
+*$py.class
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- Editor / OS noise ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Backup / scratch files ---
+*.bak
+*.bak.*
+*.pre_*
+*.post_*
+*_backup.py
