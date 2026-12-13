@@ -2,6 +2,16 @@
 
 A small Python portfolio project that checks configured HTTP endpoints, compares actual and expected status codes, records response times, generates CSV and HTML reports, maintains a local SQLite history, and renders a historical dashboard.
 
+## Project Screenshots
+
+### Historical Monitoring Dashboard
+
+![API Historical Intelligence Dashboard](docs/images/dashboard.png)
+
+### API Monitoring Report
+
+![Generated API Monitoring Report](docs/images/api-report.PNG)
+
 ## Features
 
 - JSON-driven endpoint configuration
