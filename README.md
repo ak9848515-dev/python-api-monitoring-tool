@@ -99,7 +99,7 @@ Two independent statuses are reported per check:
 
 `SLOW` is a warning and never converts a successful HTTP `PASS` into a failure. These are single-run observations, not historical percentiles or service-level guarantees.
 
-## Historical intelligence (Performance v3)
+## Historical Monitoring and Dashboard
 
 Each monitor execution appends a run and its endpoint results to a local SQLite database:
 
@@ -175,7 +175,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\unregister_monitor_task.ps1
 
 Scheduled runs append to the same SQLite history and refresh the dashboard.
 
-### v4.0.1 reliability fix
+### v4.0.1 — SQLite Reliability Fix
 
 SQLite connections are explicitly committed/rolled back and always closed, preventing Windows file-lock errors during test cleanup and normal repeated dashboard reads. A regression test checks that the database file can be renamed immediately after history operations.
 
