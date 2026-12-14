@@ -8,6 +8,9 @@ from fastapi.testclient import TestClient
 from api_monitor.api import app
 from api_monitor.checker import TestResult
 
+from api_monitor import api as api_module
+
+api_output_dir = api_module.OUTPUT_DIR
 
 client = TestClient(app)
 
@@ -86,6 +89,50 @@ class ApiTests(unittest.TestCase):
         mock_record.assert_called_once()
         mock_dashboard.assert_called_once()
 
+    def test_monitor_history_default_limit(self):
+        sample_runs = [
+            {"id": 101, "total": 2, "passed": 2}
+        ]
 
+        with patch("api_monitor.api.get_dashboard_data") as mock_data:
+            mock_data.return_value = {"recent_runs": sample_runs}
+            response = client.get("/monitor/history")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 1)
+        self.assertEqual(response.json()["runs"], sample_runs)
+        mock_data.assert_called_once_with(
+            api_output_dir / "history.sqlite3",
+            recent_limit=10,
+        )
+
+    def test_monitor_history_custom_limit(self):
+        with patch("api_monitor.api.get_dashboard_data") as mock_data:
+            mock_data.return_value = {"recent_runs": []}
+
+            response = client.get("/monitor/history?limit=1")
+
+        self.assertEqual(response.status_code, 200)
+        mock_data.assert_called_once_with(
+            api_output_dir / "history.sqlite3",
+            recent_limit=1,
+        )
+
+    def test_monitor_history_empty_database(self):
+        with patch("api_monitor.api.get_dashboard_data") as mock_data:
+            mock_data.return_value = {"recent_runs": []}
+
+            response = client.get("/monitor/history")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 0)
+        self.assertEqual(response.json()["runs"], [])
+
+    def test_monitor_history_rejects_invalid_limit(self):
+        with patch("api_monitor.api.get_dashboard_data") as mock_data:
+            response = client.get("/monitor/history?limit=200")
+
+        self.assertEqual(response.status_code, 422)
+        mock_data.assert_not_called()
 if __name__ == "__main__":
     unittest.main()

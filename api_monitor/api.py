@@ -2,14 +2,14 @@
 from dataclasses import asdict
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 
 from api_monitor.checker import (
     load_cases,
     run_check,
     write_reports,
 )
-from api_monitor.history import record_run
+from api_monitor.history import record_run, get_dashboard_data
 from api_monitor.dashboard import build_dashboard
 
 
@@ -107,3 +107,23 @@ def run_monitoring():
             status_code=500,
             detail="Unable to write monitoring output.",
         ) from exc
+
+
+@app.get("/monitor/history")
+def get_monitoring_history(
+    limit: int = Query(default=10, ge=1, le=100)
+):
+    database_path = OUTPUT_DIR / "history.sqlite3"
+
+    dashboard_data = get_dashboard_data(
+        database_path,
+        recent_limit=limit,
+    )
+
+    runs = dashboard_data["recent_runs"]
+
+    return {
+        "status": "success",
+        "count": len(runs),
+        "runs": runs,
+    }
