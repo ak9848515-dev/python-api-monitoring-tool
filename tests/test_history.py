@@ -3,7 +3,11 @@ import unittest
 from pathlib import Path
 
 from api_monitor.checker import TestResult
-from api_monitor.history import get_dashboard_data, record_run
+from api_monitor.history import (
+    get_dashboard_data,
+    get_monitoring_history,
+    record_run,
+)
 from api_monitor.dashboard import build_dashboard
 
 
@@ -85,6 +89,81 @@ class HistoryTests(unittest.TestCase):
             self.assertIn("Availability", content)
             self.assertIn("Recent monitoring runs", content)
 
+    def test_monitoring_history_filters_failed_checks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "history.sqlite3"
+
+            record_run([
+                self.make_result(result="PASS"),
+                self.make_result(result="FAIL"),
+                self.make_result(result="ERROR"),
+            ], db)
+
+            records = get_monitoring_history(
+                db,
+                result_filter=["FAIL"],
+            )
+
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0]["result"], "FAIL")
+
+
+    def test_monitoring_history_filters_fail_and_error(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "history.sqlite3"
+
+            record_run([
+                self.make_result(result="PASS"),
+                self.make_result(result="FAIL"),
+                self.make_result(result="ERROR"),
+            ], db)
+
+            records = get_monitoring_history(
+                db,
+                result_filter=["FAIL", "ERROR"],
+            )
+
+            self.assertEqual(len(records), 2)
+            self.assertEqual(
+                {record["result"] for record in records},
+                {"FAIL", "ERROR"},
+            )
+
+
+    def test_monitoring_history_returns_all_without_filter(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "history.sqlite3"
+
+            record_run([
+                self.make_result(result="PASS"),
+                self.make_result(result="FAIL"),
+                self.make_result(result="ERROR"),
+            ], db)
+
+            records = get_monitoring_history(db)
+
+            self.assertEqual(len(records), 3)
+            self.assertEqual(
+                {record["result"] for record in records},
+                {"PASS", "FAIL", "ERROR"},
+            )
+
+    def test_monitoring_history_rejects_invalid_filter(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "history.sqlite3"
+
+            with self.assertRaises(ValueError):
+                get_monitoring_history(
+                    db,
+                    result_filter=["UNKNOWN"],
+                )
+
+    def test_monitoring_history_rejects_invalid_limit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "history.sqlite3"
+
+            with self.assertRaises(ValueError):
+                get_monitoring_history(db, limit=500)
 
 if __name__ == "__main__":
     unittest.main()

@@ -131,6 +131,95 @@ The dashboard reports observed check-success availability per endpoint, average 
 
 The SQLite history stays on the local machine and is excluded from version control. Back up `reports/history.sqlite3` if you need to preserve history when moving the project. Do not commit customer endpoint credentials or sensitive URLs to a public repository.
 
+
+## FastAPI REST API
+
+The project also exposes monitoring functionality through a REST API built with FastAPI.
+
+### Start the API server
+
+From the project root, activate the virtual environment and run:
+
+```powershell
+python -m uvicorn api_monitor.api:app --reload
+```
+
+The API server runs locally at:
+
+`http://127.0.0.1:8000`
+
+Interactive API documentation is available at:
+
+`http://127.0.0.1:8000/docs`
+
+### Available endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Check API service health |
+| POST | `/monitor/run` | Execute configured endpoint monitoring |
+| GET | `/monitor/history` | Retrieve individual monitoring check records |
+
+### Monitoring history
+
+The history endpoint supports optional result filtering and record limits.
+
+Examples:
+
+```powershell
+# Retrieve the latest 50 monitoring checks
+Invoke-RestMethod "http://127.0.0.1:8000/monitor/history"
+
+# Retrieve only successful checks
+Invoke-RestMethod "http://127.0.0.1:8000/monitor/history?result=PASS"
+
+# Retrieve failed checks
+Invoke-RestMethod "http://127.0.0.1:8000/monitor/history?result=FAIL"
+
+# Retrieve network or request errors
+Invoke-RestMethod "http://127.0.0.1:8000/monitor/history?result=ERROR"
+
+# Retrieve both failed checks and errors
+Invoke-RestMethod "http://127.0.0.1:8000/monitor/history?result=FAIL,ERROR"
+
+# Retrieve 20 failed checks or errors
+Invoke-RestMethod "http://127.0.0.1:8000/monitor/history?result=FAIL,ERROR&limit=20"
+```
+
+Supported result values:
+
+- `PASS` — Expected HTTP status received.
+- `FAIL` — Actual HTTP status differs from expected status.
+- `ERROR` — Request failed due to a connection, timeout, or other request error.
+
+The `limit` parameter defaults to 50 and accepts values from 1 to 200.
+
+Invalid result filters and out-of-range limits return HTTP 422.
+
+### History response format
+
+The endpoint returns individual monitoring check records:
+
+```json
+{
+  "status": "success",
+  "count": 2,
+  "checks": [
+    {
+      "id": 1,
+      "run_id": 101,
+      "name": "Example API",
+      "result": "PASS"
+    }
+  ]
+}
+```
+
+The response includes individual check details such as endpoint name, URL, expected and actual HTTP status, result, performance status, response time, timestamp, and error details.
+
+The API history endpoint returns check-level records rather than the run-level summaries used by the historical dashboard.
+
+
 ## Performance v4: response trends, endpoint health score, scheduled checks
 
 The dashboard includes up to 20 recent response-time samples per endpoint and an endpoint health score. The score is a directional portfolio indicator:
@@ -167,7 +256,9 @@ Retention only matches files named `api_report_YYYYMMDD_HHMMSS.(csv|html)`. Othe
 python -m unittest discover -s tests -v
 ```
 
-The suite (27 tests) covers configuration validation, HTTP status handling, timeout/connection/DNS error classification, report generation, history persistence, dashboard rendering, health scoring, and retention behavior. All HTTP calls are mocked, so no internet access is required.
+
+The suite (40 tests) covers configuration validation, HTTP status handling, timeout/connection/DNS error classification, report generation, history persistence and filtering, API endpoint behavior, dashboard rendering, health scoring, and retention behavior. All HTTP calls in the unit tests are mocked, so no internet access is required.
+
 
 ## Scheduling (optional, Windows)
 
@@ -200,7 +291,9 @@ SQLite connections are explicitly committed/rolled back and always closed, preve
 
 ## Portfolio description
 
-Built a Python API monitoring tool that reads endpoint test cases from JSON, checks HTTP status codes, measures response time, classifies request failures with actionable guidance, persists run history to SQLite, renders a historical dashboard with trends and a health score, and produces timestamped CSV/HTML reports. Added rotating logs, optional report retention, and 27 unit tests with mocked requests covering status handling, configuration validation, error classification, history, dashboard, and retention.
+
+Built a Python API monitoring tool with a FastAPI REST interface. The application reads endpoint test cases from JSON, validates HTTP status codes, measures response times, classifies request failures with actionable guidance, persists monitoring history to SQLite, supports result-filtered history retrieval, renders a historical dashboard with trends and a health score, and generates timestamped CSV/HTML reports. Added rotating logs, optional report retention, and 40 automated unit tests.
+
 
 ## Security
 

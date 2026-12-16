@@ -96,6 +96,56 @@ def record_run(results: list[Any], db_path: Path) -> int:
         )
     return run_id
 
+def get_monitoring_history(
+    db_path: Path,
+    result_filter: list[str] | None = None,
+    limit: int = 50,
+) -> list[dict[str, Any]]:
+
+    # Validate record limit
+    if not 1 <= limit <= 200:
+        raise ValueError("limit must be between 1 and 200")
+
+    # Validate result filters
+    allowed_results = {"PASS", "FAIL", "ERROR"}
+
+    if result_filter is not None:
+        result_filter = [item.strip().upper() for item in result_filter]
+
+        if not result_filter or any(item not in allowed_results for item in result_filter):
+            raise ValueError("result_filter must contain PASS, FAIL, or ERROR")
+
+    columns = """
+        SELECT id, run_id, name, url, expected_status,
+               actual_status, result, performance_status,
+               response_time_seconds, checked_at_utc, error
+        FROM monitor_checks
+    """
+
+    # Build SQL query
+    if result_filter is None:
+        query = columns + """
+            ORDER BY checked_at_utc DESC, id DESC
+            LIMIT ?
+        """
+        params = (limit,)
+
+    else:
+        placeholders = ", ".join("?" for _ in result_filter)
+
+        query = columns + f"""
+            WHERE result IN ({placeholders})
+            ORDER BY checked_at_utc DESC, id DESC
+            LIMIT ?
+        """
+
+        params = (*result_filter, limit)
+
+    # Execute query
+    with _connect(db_path) as connection:
+        rows = connection.execute(query, params).fetchall()
+
+    return [dict(row) for row in rows]
 
 def get_dashboard_data(db_path: Path, recent_limit: int = 20, slow_threshold: float = 3.0) -> dict[str, Any]:
     """Return aggregate and recent history; availability counts every attempted check."""

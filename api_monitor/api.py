@@ -9,7 +9,10 @@ from api_monitor.checker import (
     run_check,
     write_reports,
 )
-from api_monitor.history import record_run, get_dashboard_data
+from api_monitor.history import (
+    record_run,
+    get_monitoring_history as fetch_monitoring_history,
+)
 from api_monitor.dashboard import build_dashboard
 
 
@@ -109,21 +112,37 @@ def run_monitoring():
         ) from exc
 
 
+
 @app.get("/monitor/history")
 def get_monitoring_history(
-    limit: int = Query(default=10, ge=1, le=100)
+    limit: int = Query(default=50, ge=1, le=200),
+    result: str | None = Query(default=None),
 ):
     database_path = OUTPUT_DIR / "history.sqlite3"
 
-    dashboard_data = get_dashboard_data(
-        database_path,
-        recent_limit=limit,
-    )
+    result_filter = None
 
-    runs = dashboard_data["recent_runs"]
+    if result is not None:
+        result_filter = [
+            item.strip().upper()
+            for item in result.split(",")
+        ]
+
+    try:
+        records = fetch_monitoring_history(
+            database_path,
+            result_filter=result_filter,
+            limit=limit,
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=str(exc),
+        ) from exc
 
     return {
         "status": "success",
-        "count": len(runs),
-        "runs": runs,
+        "count": len(records),
+        "checks": records,
     }

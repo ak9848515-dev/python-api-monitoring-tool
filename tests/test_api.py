@@ -90,49 +90,110 @@ class ApiTests(unittest.TestCase):
         mock_dashboard.assert_called_once()
 
     def test_monitor_history_default_limit(self):
-        sample_runs = [
-            {"id": 101, "total": 2, "passed": 2}
+        sample_checks = [
+            {
+                "id": 1,
+                "run_id": 101,
+                "name": "Test API",
+                "result": "PASS",
+            }
         ]
 
-        with patch("api_monitor.api.get_dashboard_data") as mock_data:
-            mock_data.return_value = {"recent_runs": sample_runs}
+        with patch("api_monitor.api.fetch_monitoring_history") as mock_history:
+            mock_history.return_value = sample_checks
+
             response = client.get("/monitor/history")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["count"], 1)
-        self.assertEqual(response.json()["runs"], sample_runs)
-        mock_data.assert_called_once_with(
+
+        data = response.json()
+
+        self.assertEqual(data["status"], "success")
+        self.assertEqual(data["count"], 1)
+        self.assertEqual(data["checks"], sample_checks)
+
+        mock_history.assert_called_once_with(
             api_output_dir / "history.sqlite3",
-            recent_limit=10,
+            result_filter=None,
+            limit=50,
         )
 
     def test_monitor_history_custom_limit(self):
-        with patch("api_monitor.api.get_dashboard_data") as mock_data:
-            mock_data.return_value = {"recent_runs": []}
+        with patch("api_monitor.api.fetch_monitoring_history") as mock_history:
+            mock_history.return_value = []
 
-            response = client.get("/monitor/history?limit=1")
+            response = client.get("/monitor/history?limit=20")
 
         self.assertEqual(response.status_code, 200)
-        mock_data.assert_called_once_with(
+
+        mock_history.assert_called_once_with(
             api_output_dir / "history.sqlite3",
-            recent_limit=1,
+            result_filter=None,
+            limit=20,
         )
 
+
     def test_monitor_history_empty_database(self):
-        with patch("api_monitor.api.get_dashboard_data") as mock_data:
-            mock_data.return_value = {"recent_runs": []}
+        with patch("api_monitor.api.fetch_monitoring_history") as mock_history:
+            mock_history.return_value = []
 
             response = client.get("/monitor/history")
 
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "success")
         self.assertEqual(response.json()["count"], 0)
-        self.assertEqual(response.json()["runs"], [])
+        self.assertEqual(response.json()["checks"], [])
+
+        mock_history.assert_called_once_with(
+            api_output_dir / "history.sqlite3",
+            result_filter=None,
+            limit=50,
+        )
+
 
     def test_monitor_history_rejects_invalid_limit(self):
-        with patch("api_monitor.api.get_dashboard_data") as mock_data:
-            response = client.get("/monitor/history?limit=200")
+        with patch("api_monitor.api.fetch_monitoring_history") as mock_history:
+            response = client.get("/monitor/history?limit=201")
 
         self.assertEqual(response.status_code, 422)
-        mock_data.assert_not_called()
+        mock_history.assert_not_called()
+
+
+    def test_monitor_history_filters_failed_checks(self):
+        sample_checks = [
+            {"id": 1, "result": "FAIL"},
+            {"id": 2, "result": "ERROR"},
+        ]
+        with patch("api_monitor.api.fetch_monitoring_history") as mock_history:
+            mock_history.return_value = sample_checks
+            response = client.get(
+                "/monitor/history?result=FAIL,ERROR&limit=20"
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 2)
+        self.assertEqual(response.json()["checks"], sample_checks)
+
+        mock_history.assert_called_once_with(
+            api_output_dir / "history.sqlite3",
+            result_filter=["FAIL", "ERROR"],
+            limit=20,
+        )
+
+    def test_monitor_history_rejects_invalid_filter(self):
+        with patch("api_monitor.api.fetch_monitoring_history") as mock_history:
+            mock_history.side_effect = ValueError(
+                "result_filter must contain PASS, FAIL, or ERROR"
+            )
+
+            response = client.get("/monitor/history?result=UNKNOWN")
+
+        self.assertEqual(response.status_code, 422)
+
+        mock_history.assert_called_once_with(
+            api_output_dir / "history.sqlite3",
+            result_filter=["UNKNOWN"],
+            limit=50,
+        )
 if __name__ == "__main__":
     unittest.main()
